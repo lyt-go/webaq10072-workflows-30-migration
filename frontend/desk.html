@@ -1,3 +1,89 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>现场简报编辑台</title></head>
-<body><nav><a href="/">返回工作台</a></nav><main><h1>现场简报编辑台</h1><label>简报正文<textarea id="draft"></textarea></label><button id="save">保存简报</button><article id="published" aria-label="已发布简报"></article></main><script type="module" src="./desk.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>现场简报编辑台</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f6f8fb; color: #1f2937; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    nav { padding: 12px 20px; border-bottom: 1px solid #d8dee6; background: #101828; }
+    nav a { color: #cbd5e1; text-decoration: none; font-size: 14px; }
+    main { max-width: 860px; margin: 0 auto; padding: 28px 20px 64px; }
+    h1 { font-size: 26px; margin: 0 0 6px; }
+    .desk-note { color: #64748b; font-size: 13px; margin: 0 0 18px; line-height: 1.7; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+    textarea { width: 100%; min-height: 180px; margin-top: 6px; padding: 10px; border: 1px solid #9eafa4; border-radius: 8px; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+    button { min-height: 40px; margin: 12px 0 22px; padding: 8px 18px; border: 1px solid #1f6feb; border-radius: 8px; background: #1f6feb; color: #fff; font-size: 14px; cursor: pointer; }
+    button:hover { background: #1a5fd0; }
+    #published { border: 1px solid #d8dee6; border-radius: 10px; background: #fff; padding: 22px 26px; min-height: 120px; font-size: 16px; line-height: 1.8; overflow-wrap: anywhere; }
+    #published p { margin: 0 0 .7em; }
+    #published p:last-child { margin-bottom: 0; }
+    #published strong { font-weight: 700; }
+    #published em { font-style: italic; }
+    #published br { line-height: 1.8; }
+    .desk-status { font-size: 13px; color: #175849; min-height: 20px; margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <nav><a href="/">返回工作台</a></nav>
+  <main>
+    <h1>现场简报编辑台</h1>
+    <p class="desk-note">编辑台已退役：本页是原书签保留的读阅页，仍读取并展示本浏览器保存过的旧简报（<code>field-bulletin</code>）。排版按旧台白名单还原：段落、加粗、换行与强调保留，普通 span 与 title 不进入成品正文。</p>
+    <label for="draft">简报正文（原始字样）
+      <textarea id="draft" data-testid="desk-draft" spellcheck="false"></textarea>
+    </label>
+    <button id="save" type="button" data-testid="desk-save">保存简报</button>
+    <p class="desk-status" id="status" role="status" aria-live="polite"></p>
+    <article id="published" aria-label="已发布简报" data-testid="desk-published"></article>
+  </main>
+  <script>
+    /*
+     * 原书签 /desk.html 的自包含读阅脚本。
+     * 迁移后不再请求旧编辑台专用的 desk.js / bulletin.js（生产构建也不会
+     * 产生 desk-*.js 分块）；渲染逻辑与旧 bulletin.js 的白名单逐行对应。
+     */
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'field-bulletin';
+      var ALLOWED = { P: true, EM: true, STRONG: true, BR: true };
+
+      function copyContent(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          return document.createTextNode(node.data);
+        }
+        var result = ALLOWED[node.nodeName]
+          ? document.createElement(node.nodeName.toLowerCase())
+          : document.createDocumentFragment();
+        for (var i = 0; i < node.childNodes.length; i++) {
+          result.appendChild(copyContent(node.childNodes[i]));
+        }
+        return result;
+      }
+
+      function renderBulletin(article, text) {
+        var input = document.createElement('template');
+        input.innerHTML = text;
+        article.replaceChildren(copyContent(input.content));
+      }
+
+      var draft = document.getElementById('draft');
+      var article = document.getElementById('published');
+      var status = document.getElementById('status');
+
+      var saved = null;
+      try { saved = window.localStorage.getItem(STORAGE_KEY); } catch (err) { saved = null; }
+      draft.value = saved === null ? '<p>北岭步道开放</p>' : saved;
+      renderBulletin(article, draft.value);
+
+      document.getElementById('save').addEventListener('click', function () {
+        var ok = true;
+        try { window.localStorage.setItem(STORAGE_KEY, draft.value); } catch (err) { ok = false; }
+        renderBulletin(article, draft.value);
+        status.textContent = ok ? '已保存到本浏览器，并按读阅排版刷新。' : '当前浏览器不允许写入本地存储，已仅刷新本页显示。';
+      });
+    })();
+  </script>
+</body>
+</html>
